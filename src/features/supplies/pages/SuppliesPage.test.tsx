@@ -1,10 +1,11 @@
 import { HttpResponse, http } from 'msw';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { server } from '@/test/msw/server';
 import { renderWithProviders } from '@/test/test-utils';
-import { SuppliesPage } from './SuppliesPage';
+import { IngredientsPage } from './IngredientsPage';
+import { SuppliersPage } from './SuppliersPage';
 
 const API_BASE_URL = 'http://localhost/api';
 const apiUrl = (path: string) => `${API_BASE_URL}${path}`;
@@ -35,16 +36,31 @@ const offerWire = {
   unidadeMedida: unitWire,
 };
 
-function renderPage(entry = '/suprimentos?aba=fornecedores') {
+function LocationProbe() {
+  const location = useLocation();
+
+  return (
+    <output aria-label="Localização atual">
+      {location.pathname}
+      {location.search}
+    </output>
+  );
+}
+
+function renderPage(entry = '/suppliers?aba=fornecedores') {
   return renderWithProviders(
     <MemoryRouter initialEntries={[entry]}>
-      <SuppliesPage />
+      <Routes>
+        <Route path="/suppliers" element={<SuppliersPage />} />
+        <Route path="/ingredients" element={<IngredientsPage />} />
+      </Routes>
+      <LocationProbe />
     </MemoryRouter>,
   );
 }
 
-describe('SuppliesPage', () => {
-  it('consulta fornecedores, ingredientes e ofertas nas abas da mesma área', async () => {
+describe('páginas de suprimentos', () => {
+  it('consulta fornecedores, ofertas e ingredientes nas páginas roteadas e persiste a aba na URL', async () => {
     server.use(
       http.get(apiUrl('/fornecedor'), () => HttpResponse.json([supplierWire])),
       http.get(apiUrl('/ingrediente'), () => HttpResponse.json([ingredientWire])),
@@ -52,13 +68,20 @@ describe('SuppliesPage', () => {
     );
     const user = userEvent.setup();
 
-    renderPage();
+    const view = renderPage();
 
     expect(await screen.findAllByText(supplierWire.nome)).not.toHaveLength(0);
-    await user.click(screen.getByRole('tab', { name: 'Ingredientes' }));
-    expect(await screen.findAllByText(ingredientWire.nome)).not.toHaveLength(0);
     await user.click(screen.getByRole('tab', { name: 'Ofertas' }));
     expect(await screen.findAllByText(offerWire.nome)).not.toHaveLength(0);
+    expect(screen.getByRole('tab', { name: 'Ofertas' })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByLabelText('Localização atual')).toHaveTextContent(
+      '/suppliers?aba=ofertas',
+    );
+
+    view.unmount();
+    renderPage('/ingredients');
+    expect(await screen.findAllByText(ingredientWire.nome)).not.toHaveLength(0);
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
   it('filtra fornecedores e recupera uma consulta que falhou', async () => {
@@ -84,9 +107,7 @@ describe('SuppliesPage', () => {
   });
 
   it('apresenta uma orientação quando a lista está vazia', async () => {
-    server.use(
-      http.get(apiUrl('/fornecedor'), () => HttpResponse.json([])),
-    );
+    server.use(http.get(apiUrl('/fornecedor'), () => HttpResponse.json([])));
 
     renderPage();
 
@@ -103,7 +124,7 @@ describe('SuppliesPage', () => {
     );
     const user = userEvent.setup();
 
-    renderPage('/suprimentos?aba=ofertas');
+    renderPage('/suppliers?aba=ofertas');
     await screen.findByText('Nenhuma oferta vinculada');
     await user.click(screen.getByRole('button', { name: 'Nova oferta' }));
 
@@ -163,7 +184,7 @@ describe('SuppliesPage', () => {
     );
     const user = userEvent.setup();
 
-    renderPage('/suprimentos?aba=ofertas');
+    renderPage('/suppliers?aba=ofertas');
     await screen.findAllByText(offerWire.nome);
     await user.click(screen.getByRole('button', { name: 'Nova oferta' }));
     await user.selectOptions(await screen.findByRole('combobox', { name: /^Fornecedor/ }), '1');

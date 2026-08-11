@@ -74,16 +74,16 @@ const visibleText = (page: Page, text: string | RegExp) =>
     .getByText(text, typeof text === 'string' ? { exact: true } : undefined)
     .filter({ visible: true });
 
-test.describe('/suprimentos', () => {
+test.describe('/suppliers e /ingredients', () => {
   test('lista e filtra fornecedores e fecha o dialogo com Escape', async ({ page }) => {
     const assertNoUnhandledRequests = await installApiMocks(page, {
       'GET /api/fornecedor': (route) =>
         fulfillJson(route, [supplierWire, secondSupplierWire]),
     });
 
-    await page.goto('/suprimentos?aba=fornecedores');
+    await page.goto('/suppliers?aba=fornecedores');
 
-    await expect(page).toHaveURL(/\/suprimentos\?aba=fornecedores$/);
+    await expect(page).toHaveURL(/\/suppliers\?aba=fornecedores$/);
     await expect(page.getByRole('tab', { name: 'Fornecedores' })).toHaveAttribute(
       'data-state',
       'active',
@@ -131,7 +131,7 @@ test.describe('/suprimentos', () => {
       },
     });
 
-    await page.goto('/suprimentos?aba=fornecedores');
+    await page.goto('/suppliers?aba=fornecedores');
     await expect(visibleText(page, supplierWire.nome)).toBeVisible();
 
     await page.getByRole('button', { name: 'Novo fornecedor' }).click();
@@ -150,19 +150,16 @@ test.describe('/suprimentos', () => {
     assertNoUnhandledRequests();
   });
 
-  test('lista ingredientes por acesso direto a aba', async ({ page }) => {
+  test('lista ingredientes por acesso direto a pagina', async ({ page }) => {
     const assertNoUnhandledRequests = await installApiMocks(page, {
       'GET /api/ingrediente': (route) =>
         fulfillJson(route, [ingredientWire, secondIngredientWire]),
     });
 
-    await page.goto('/suprimentos?aba=ingredientes');
+    await page.goto('/ingredients');
 
-    await expect(page).toHaveURL(/\/suprimentos\?aba=ingredientes$/);
-    await expect(page.getByRole('tab', { name: 'Ingredientes' })).toHaveAttribute(
-      'data-state',
-      'active',
-    );
+    await expect(page).toHaveURL(/\/ingredients$/);
+    await expect(page.getByRole('heading', { name: 'Ingredientes', exact: true })).toBeVisible();
     await expect(visibleText(page, ingredientWire.nome)).toBeVisible();
     await expect(visibleText(page, secondIngredientWire.nome)).toBeVisible();
     await expect(visibleText(page, /#10/)).toBeVisible();
@@ -175,9 +172,9 @@ test.describe('/suprimentos', () => {
       'GET /api/ingrediente-fornecedor': (route) => fulfillJson(route, [offerWire]),
     });
 
-    await page.goto('/suprimentos?aba=ofertas');
+    await page.goto('/suppliers?aba=ofertas');
 
-    await expect(page).toHaveURL(/\/suprimentos\?aba=ofertas$/);
+    await expect(page).toHaveURL(/\/suppliers\?aba=ofertas$/);
     await expect(page.getByRole('tab', { name: 'Ofertas' })).toHaveAttribute(
       'data-state',
       'active',
@@ -217,7 +214,7 @@ test.describe('/suprimentos', () => {
       },
     });
 
-    await page.goto('/suprimentos?aba=ofertas');
+    await page.goto('/suppliers?aba=ofertas');
     await expect(visibleText(page, offerWire.nome)).toBeVisible();
 
     await page.getByRole('button', { name: 'Nova oferta' }).click();

@@ -1,11 +1,44 @@
-import { Boxes, PlugZap, Wheat } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router';
+import {
+  AlertTriangle,
+  Calculator,
+  Factory,
+  FileText,
+  Menu,
+  Package,
+  ShoppingCart,
+  Tag,
+  TrendingUp,
+  Truck,
+  Users,
+  Wheat,
+  X,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Link, Outlet, useLocation } from 'react-router';
 
-const suppliesPath = '/suprimentos?aba=fornecedores';
+const menuItems = [
+  { path: '/products', icon: Package, label: 'Produtos e Receitas' },
+  { path: '/ingredients', icon: Wheat, label: 'Ingredientes' },
+  { path: '/purchases', icon: ShoppingCart, label: 'Compras' },
+  { path: '/suppliers?aba=fornecedores', icon: Truck, label: 'Fornecedores' },
+  { path: '/customers', icon: Users, label: 'Clientes' },
+  { path: '/sales', icon: TrendingUp, label: 'Vendas' },
+  { path: '/production', icon: Factory, label: 'Produção' },
+  { path: '/losses', icon: AlertTriangle, label: 'Perdas' },
+  { path: '/loss-types', icon: Tag, label: 'Tipos de Perda' },
+  { path: '/ingredient-calculator', icon: Calculator, label: 'Consulta de Ingredientes' },
+  { path: '/reports', icon: FileText, label: 'Relatórios' },
+] as const;
+
+const isMenuItemActive = (currentPath: string, target: string) =>
+  currentPath === target.split('?')[0];
 
 export function Layout() {
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="flex h-screen overflow-hidden bg-background">
       <a
         className="fixed left-3 top-3 z-[100] -translate-y-20 rounded-lg bg-foreground px-4 py-2 text-background transition focus:translate-y-0"
         href="#conteudo-principal"
@@ -13,82 +46,87 @@ export function Layout() {
         Pular para o conteúdo
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
-        <div className="border-b border-sidebar-border px-7 py-7">
-          <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-              <Wheat aria-hidden="true" className="size-6" />
-            </span>
-            <div>
-              <p className="text-xl font-bold tracking-tight">SGP</p>
-              <p className="text-xs text-muted-foreground">Sistema de Gestão de Padaria</p>
+      <aside
+        className={`${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        } fixed inset-y-0 left-0 z-50 w-64 overflow-y-auto border-r border-sidebar-border bg-sidebar transition-transform duration-300 ease-in-out lg:static lg:translate-x-0`}
+      >
+        <div className="flex min-h-full flex-col">
+          <div className="border-b border-sidebar-border p-6">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h1 className="text-xl font-bold text-sidebar-foreground">SGP</h1>
+                <p className="text-sm text-muted-foreground">Sistema de Gestão de Padaria</p>
+              </div>
+              <button
+                aria-label="Fechar menu"
+                className="text-sidebar-foreground hover:text-primary lg:hidden"
+                onClick={() => setSidebarOpen(false)}
+                type="button"
+              >
+                <X aria-hidden="true" className="h-5 w-5" />
+              </button>
             </div>
           </div>
-        </div>
 
-        <nav aria-label="Navegação principal" className="flex-1 p-4">
-          <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            Operações
-          </p>
-          <NavLink
-            className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                isActive
-                  ? 'bg-sidebar-primary text-sidebar-primary-foreground shadow-sm'
-                  : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-              }`
-            }
-            to={suppliesPath}
-          >
-            <Boxes aria-hidden="true" className="size-5" />
-            Suprimentos
-          </NavLink>
-        </nav>
+          <nav aria-label="Navegação principal" className="flex-1 space-y-1 p-4">
+            {menuItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = isMenuItemActive(location.pathname, item.path);
 
-        <div className="m-4 rounded-xl border border-primary/15 bg-primary/5 p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-            <PlugZap aria-hidden="true" className="size-4" />
-            Integração REST
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Dados carregados exclusivamente pelos serviços do back-end.
-          </p>
+              return (
+                <Link
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex items-center gap-3 rounded-lg px-4 py-3 transition-colors ${
+                    isActive
+                      ? 'bg-sidebar-primary text-sidebar-primary-foreground'
+                      : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                  }`}
+                  key={item.path}
+                  onClick={() => setSidebarOpen(false)}
+                  to={item.path}
+                >
+                  <Icon aria-hidden="true" className="h-5 w-5 shrink-0" />
+                  <span className="text-sm">{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
         </div>
       </aside>
 
-      <div className="lg:pl-72">
-        <header className="sticky top-0 z-30 border-b bg-card/95 px-4 py-3 backdrop-blur sm:px-6 lg:px-10">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground lg:hidden">
-                <Wheat aria-hidden="true" className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-primary lg:text-xs lg:uppercase lg:tracking-[0.16em]">
-                  SGP
-                </p>
-                <p className="truncate text-sm text-muted-foreground">Gestão integrada de suprimentos</p>
-              </div>
-            </div>
-            <NavLink
-              aria-label="Abrir Suprimentos"
-              className="inline-flex shrink-0 items-center gap-2 rounded-lg border bg-background p-2 text-sm font-semibold text-foreground sm:px-3 lg:hidden"
-              to={suppliesPath}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="border-b border-border bg-card px-6 py-4">
+          <div className="flex items-center justify-between">
+            <button
+              aria-expanded={sidebarOpen}
+              aria-label="Abrir menu"
+              className="text-foreground hover:text-primary lg:hidden"
+              onClick={() => setSidebarOpen(true)}
+              type="button"
             >
-              <Boxes aria-hidden="true" className="size-4" />
-              <span className="hidden sm:inline">Suprimentos</span>
-            </NavLink>
-            <span className="hidden items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary sm:inline-flex">
-              <PlugZap aria-hidden="true" className="size-3.5" />
-              Integração via REST
-            </span>
+              <Menu aria-hidden="true" className="h-6 w-6" />
+            </button>
+            <div className="ml-4 flex-1 lg:ml-0">
+              <p className="text-sm font-semibold text-primary">SGP</p>
+              <h2 className="text-xl font-semibold text-foreground">Sistema de Gestão de Padaria</h2>
+            </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-10" id="conteudo-principal">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6" id="conteudo-principal">
           <Outlet />
         </main>
       </div>
+
+      {sidebarOpen && (
+        <button
+          aria-label="Fechar menu"
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+          type="button"
+        />
+      )}
     </div>
   );
 }

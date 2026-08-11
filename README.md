@@ -1,12 +1,20 @@
 # SGP — Sistema de Gestão de Padaria
 
-Front-end do Trabalho 2 de Engenharia de Software I. A aplicação cobre os cinco cenários escolhidos pelo grupo em uma área unificada de Suprimentos e acessa o Spring Boot exclusivamente por REST.
+Front-end do Trabalho 2 de Engenharia de Software I. A aplicação preserva o design e as telas demonstrativas do Trabalho 1, remove a antiga Dashboard/Home e reúne produtos (pães) e receitas em um único fluxo.
+
+Os cinco cenários já integrados usam exclusivamente a API REST do Spring Boot:
+
+- consultar e cadastrar fornecedores;
+- consultar ingredientes;
+- consultar e cadastrar ofertas de ingrediente por fornecedor.
+
+As demais áreas continuam estáticas até que o back-end publique seus contratos. Elas não são apresentadas como persistidas no banco.
 
 ## Requisitos
 
-- Node.js 20 ou superior
-- Back-end `padaria-back` em `http://localhost:8080`
-- Carga inicial de ingredientes e unidades de medida no back-end
+- Node.js 20 ou superior;
+- back-end `padaria-back` em `http://localhost:8080`;
+- carga inicial de ingredientes e unidades de medida no back-end.
 
 ## Executar
 
@@ -17,7 +25,17 @@ npm install
 npm run dev
 ```
 
-O navegador chama `/api`; durante o desenvolvimento, o Vite encaminha essas requisições ao endereço configurado por `VITE_API_PROXY_TARGET`.
+Durante o desenvolvimento, o navegador chama `/api` e o Vite encaminha as requisições ao endereço definido em `VITE_API_PROXY_TARGET`.
+
+## Rotas principais
+
+- `/products`: produtos e receitas na mesma página;
+- `/ingredients`: ingredientes carregados da API;
+- `/suppliers?aba=fornecedores`: fornecedores carregados da API;
+- `/suppliers?aba=ofertas`: ofertas carregadas da API;
+- `/purchases`, `/customers`, `/sales`, `/production`, `/losses`, `/loss-types`, `/ingredient-calculator` e `/reports`: telas estáticas do escopo original.
+
+`/`, `/dashboard` e `/recipes` redirecionam para `/products`. Links antigos de `/suprimentos` também são redirecionados para a nova localização equivalente.
 
 ## Verificações
 
@@ -29,23 +47,23 @@ npm run build
 npm run e2e
 ```
 
-Os scripts `screenshots`, `pdf` e `export-prototype` continuam disponíveis para gerar o material visual da apresentação.
+Os scripts `screenshots`, `pdf` e `export-prototype` geram o material visual das rotas atuais.
 
-## Contratos usados
+## Contratos REST usados
 
 - `GET/POST /fornecedor`
 - `GET /ingrediente`
 - `GET /unidade-medida`
 - `GET/POST /ingrediente-fornecedor`
 
-O CNPJ é tratado como texto de 14 dígitos. O front não se conecta diretamente ao banco, não contém credenciais do SGBD e não executa regras transacionais de estoque.
+O navegador não acessa o banco diretamente e não contém credenciais do SGBD.
 
 ## Dependências de integração
 
-- `Fornecedor.cnpj` precisa ser publicado pelo back-end como texto; a versão atualmente inspecionada do back ainda usa `Integer` e deve ser alinhada pelo integrante responsável.
-- Ingredientes e unidades de medida precisam existir na carga inicial. Se estiverem vazios, somente o cadastro de oferta é bloqueado e a interface explica o motivo.
-- O H2 em memória pode iniciar vazio; todas as listas têm estado vazio próprio e nenhum dado fictício é inserido pelo front.
+- `Fornecedor.cnpj` precisa ser publicado pelo back-end como texto; a versão inspecionada ainda usa `Integer`.
+- Ingredientes e unidades precisam existir na carga inicial. Sem eles, somente o cadastro de oferta é bloqueado.
+- O H2 em memória pode iniciar vazio; as páginas REST possuem estados de carregamento, vazio e falha.
 
 ## Assistente — fase 2
 
-A rota conversacional ainda não é publicada porque o endpoint de intenção não está disponível. O ponto de extensão e as condições de ativação estão documentados em `src/features/assistant/README.md`; não há chat simulado nem chave de IA no navegador.
+A rota conversacional permanece desativada enquanto o endpoint de intenção não estiver disponível. As condições de ativação estão em `src/features/assistant/README.md`.

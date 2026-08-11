@@ -1,1 +1,2 @@
-export { SuppliesPage, default } from './SuppliesPage';
+export { IngredientsPage } from './IngredientsPage';
+export { SuppliersPage } from './SuppliersPage';
