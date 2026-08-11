@@ -1,11 +1,11 @@
 import { RouterProvider } from 'react-router';
+import { AppProviders } from './providers/AppProviders';
 import { router } from './routes';
-import { DataProvider } from './context/DataContext';
 
 export default function App() {
   return (
-    <DataProvider>
+    <AppProviders>
       <RouterProvider router={router} />
-    </DataProvider>
+    </AppProviders>
   );
 }

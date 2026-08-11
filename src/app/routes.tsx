@@ -1,83 +1,25 @@
-import { Navigate, createBrowserRouter } from "react-router";
-import { Layout } from "./components/Layout";
-import { Dashboard } from "./pages/Dashboard";
-import { Products } from "./pages/Products";
-import { Recipes } from "./pages/Recipes";
-import { Ingredients } from "./pages/Ingredients";
-import { Purchases } from "./pages/Purchases";
-import { Suppliers } from "./pages/Suppliers";
-import { Customers } from "./pages/Customers";
-import { Sales } from "./pages/Sales";
-import { Production } from "./pages/Production";
-import { Losses } from "./pages/Losses";
-import { LossTypes } from "./pages/LossTypes";
-import { IngredientCalculator } from "./pages/IngredientCalculator";
-import { Reports } from "./pages/Reports";
+import { Navigate, createBrowserRouter } from 'react-router';
+import { SuppliesPage } from '@/features/supplies/pages/SuppliesPage';
+import { Layout } from './components/Layout';
+import { RouteError } from './components/RouteError';
 
 export const router = createBrowserRouter([
   {
-    path: "/",
+    path: '/',
     element: <Layout />,
+    errorElement: <RouteError />,
     children: [
       {
         index: true,
-        element: <Dashboard />,
+        element: <Navigate replace to="/suprimentos?aba=fornecedores" />,
       },
       {
-        path: "/dashboard",
-        element: <Dashboard />,
+        path: 'suprimentos',
+        element: <SuppliesPage />,
       },
       {
-        path: "/products",
-        element: <Products />,
-      },
-      {
-        path: "/recipes",
-        element: <Recipes />,
-      },
-      {
-        path: "/ingredients",
-        element: <Ingredients />,
-      },
-      {
-        path: "/purchases",
-        element: <Purchases />,
-      },
-      {
-        path: "/suppliers",
-        element: <Suppliers />,
-      },
-      {
-        path: "/customers",
-        element: <Customers />,
-      },
-      {
-        path: "/sales",
-        element: <Sales />,
-      },
-      {
-        path: "/production",
-        element: <Production />,
-      },
-      {
-        path: "/losses",
-        element: <Losses />,
-      },
-      {
-        path: "/loss-types",
-        element: <LossTypes />,
-      },
-      {
-        path: "/ingredient-calculator",
-        element: <IngredientCalculator />,
-      },
-      {
-        path: "/reports",
-        element: <Reports />,
-      },
-      {
-        path: "*",
-        element: <Navigate to="/" replace />,
+        path: '*',
+        element: <Navigate replace to="/suprimentos?aba=fornecedores" />,
       },
     ],
   },

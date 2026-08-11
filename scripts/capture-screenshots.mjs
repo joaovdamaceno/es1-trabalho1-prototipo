@@ -21,11 +21,6 @@ const printLayoutCss = `
     min-height: 100vh !important;
   }
 
-  .overflow-hidden,
-  main {
-    overflow: visible !important;
-  }
-
   aside {
     min-height: 100vh !important;
   }
@@ -35,7 +30,7 @@ const waitForScreen = async (page, screen) => {
   await page.waitForLoadState('domcontentloaded');
   await page.waitForTimeout(700);
 
-  const title = page.getByRole('heading', { name: screen.title, exact: false }).first();
+  const title = page.getByRole('heading', { name: screen.heading || screen.title, exact: false }).first();
   const titleCount = await title.count();
   if (titleCount > 0) {
     await title.waitFor({ state: 'visible', timeout: 5000 });

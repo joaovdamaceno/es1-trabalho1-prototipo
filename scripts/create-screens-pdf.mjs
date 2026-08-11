@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
 const screenshotsDir = path.join(projectRoot, 'screenshots');
 const outputDir = path.join(projectRoot, 'output');
-const outputFile = path.join(outputDir, 'telas-prototipo-sgp.pdf');
+const outputFile = path.join(outputDir, 'telas-trabalho-2-suprimentos.pdf');
 
 const pageOptions = {
   size: 'A4',
