@@ -14,29 +14,36 @@ const secondSupplierWire = {
   cnpj: '98765432000198',
 };
 
-const ingredientWire = {
-  idIngrediente: 10,
-  nome: 'Farinha de trigo',
-};
-
-const secondIngredientWire = {
-  idIngrediente: 11,
-  nome: 'Fermento biologico',
-};
-
 const unitWire = {
   id: 20,
-  nome: 'kg',
+  nome: 'Quilograma',
+  sigla: 'kg',
 };
 
-const offerWire = {
-  id: 30,
-  nome: 'Farinha Premium 5 kg',
-  preco: 24.9,
-  quantidade: 5,
-  fornecedor: supplierWire,
-  ingrediente: ingredientWire,
+const ingredientTypeWire = {
+  idTipoIngrediente: 10,
+  nome: 'Farinha de trigo',
+  quantidadeEstoque: 25.5,
   unidadeMedida: unitWire,
+};
+
+const secondIngredientTypeWire = {
+  idTipoIngrediente: 11,
+  nome: 'Fermento biológico',
+  quantidadeEstoque: 4,
+  unidadeMedida: unitWire,
+};
+
+const ingredientWire = {
+  id: 30,
+  nome: 'Farinha Premium',
+  fornecedor: supplierWire,
+  tipoIngrediente: ingredientTypeWire,
+};
+
+const supplierPhoneWire = {
+  telefone: '44999998888',
+  fornecedor: supplierWire,
 };
 
 const fulfillJson = (route: Route, body: unknown, status = 200) =>
@@ -45,6 +52,8 @@ const fulfillJson = (route: Route, body: unknown, status = 200) =>
     contentType: 'application/json; charset=utf-8',
     body: JSON.stringify(body),
   });
+
+const fulfillEmpty = (route: Route) => route.fulfill({ status: 200, body: '' });
 
 const installApiMocks = async (
   page: Page,
@@ -75,10 +84,12 @@ const visibleText = (page: Page, text: string | RegExp) =>
     .filter({ visible: true });
 
 test.describe('/suppliers e /ingredients', () => {
-  test('lista e filtra fornecedores e fecha o dialogo com Escape', async ({ page }) => {
+  test('lista e filtra fornecedores com seus telefones', async ({ page }) => {
     const assertNoUnhandledRequests = await installApiMocks(page, {
       'GET /api/fornecedor': (route) =>
         fulfillJson(route, [supplierWire, secondSupplierWire]),
+      'GET /api/telefone-fornecedor': (route) =>
+        fulfillJson(route, [supplierPhoneWire]),
     });
 
     await page.goto('/suppliers?aba=fornecedores');
@@ -90,10 +101,10 @@ test.describe('/suppliers e /ingredients', () => {
     );
     await expect(visibleText(page, supplierWire.nome)).toBeVisible();
     await expect(visibleText(page, secondSupplierWire.nome)).toBeVisible();
+    await expect(visibleText(page, '(44) 99999-8888')).toBeVisible();
 
     const search = page.getByRole('searchbox', { name: 'Buscar fornecedores' });
     await search.fill('Horizonte');
-
     await expect(visibleText(page, secondSupplierWire.nome)).toBeVisible();
     await expect(visibleText(page, supplierWire.nome)).toHaveCount(0);
 
@@ -118,6 +129,7 @@ test.describe('/suppliers e /ingredients', () => {
         getAttempts += 1;
         return fulfillJson(route, suppliers);
       },
+      'GET /api/telefone-fornecedor': (route) => fulfillJson(route, []),
       'POST /api/fornecedor': async (route, request) => {
         postAttempts += 1;
         receivedBody = request.postDataJSON();
@@ -127,7 +139,7 @@ test.describe('/suppliers e /ingredients', () => {
           nome: 'Moinho Central',
           cnpj: '12345678000195',
         });
-        await route.fulfill({ status: 204 });
+        await fulfillEmpty(route);
       },
     });
 
@@ -150,93 +162,223 @@ test.describe('/suppliers e /ingredients', () => {
     assertNoUnhandledRequests();
   });
 
-  test('lista ingredientes por acesso direto a pagina', async ({ page }) => {
+  test('vincula telefone ao fornecedor e refaz a consulta', async ({ page }) => {
+    const phones = [supplierPhoneWire];
+    let getAttempts = 0;
+    let postAttempts = 0;
+    let receivedBody: unknown;
+
     const assertNoUnhandledRequests = await installApiMocks(page, {
-      'GET /api/ingrediente': (route) =>
-        fulfillJson(route, [ingredientWire, secondIngredientWire]),
+      'GET /api/fornecedor': (route) => fulfillJson(route, [supplierWire]),
+      'GET /api/telefone-fornecedor': (route) => {
+        getAttempts += 1;
+        return fulfillJson(route, phones);
+      },
+      'POST /api/telefone-fornecedor': async (route, request) => {
+        postAttempts += 1;
+        receivedBody = request.postDataJSON();
+        phones.push({ telefone: '44988887777', fornecedor: supplierWire });
+        await fulfillEmpty(route);
+      },
+    });
+
+    await page.goto('/suppliers?aba=fornecedores');
+    await expect(visibleText(page, supplierWire.nome)).toBeVisible();
+    await page.getByRole('button', { name: 'Novo telefone' }).click();
+    await page.getByRole('combobox', { name: /^Fornecedor/ }).selectOption('1');
+    await page.getByRole('textbox', { name: 'Telefone' }).fill('44988887777');
+    await page.getByRole('button', { name: 'Salvar telefone' }).click();
+
+    await expect.poll(() => receivedBody).toEqual({
+      telefone: '44988887777',
+      idFornecedor: 1,
+    });
+    await expect(visibleText(page, '(44) 98888-7777')).toBeVisible();
+    expect(getAttempts).toBeGreaterThanOrEqual(2);
+    expect(postAttempts).toBe(1);
+
+    assertNoUnhandledRequests();
+  });
+
+  test('lista tipos de ingrediente com estoque e unidade', async ({ page }) => {
+    const assertNoUnhandledRequests = await installApiMocks(page, {
+      'GET /api/tipo-ingrediente': (route) =>
+        fulfillJson(route, [ingredientTypeWire, secondIngredientTypeWire]),
     });
 
     await page.goto('/ingredients');
 
-    await expect(page).toHaveURL(/\/ingredients$/);
-    await expect(page.getByRole('heading', { name: 'Ingredientes', exact: true })).toBeVisible();
-    await expect(visibleText(page, ingredientWire.nome)).toBeVisible();
-    await expect(visibleText(page, secondIngredientWire.nome)).toBeVisible();
+    await expect(page).toHaveURL(/\/ingredients\?aba=tipos$/);
+    await expect(page.getByRole('tab', { name: 'Tipos de ingrediente' })).toHaveAttribute(
+      'data-state',
+      'active',
+    );
+    await expect(page.getByRole('heading', { name: 'Tipos de ingrediente', exact: true })).toBeVisible();
+    await expect(visibleText(page, ingredientTypeWire.nome)).toBeVisible();
+    await expect(visibleText(page, secondIngredientTypeWire.nome)).toBeVisible();
+    await expect(visibleText(page, '25,5 kg')).toBeVisible();
     await expect(visibleText(page, /#10/)).toBeVisible();
 
     assertNoUnhandledRequests();
   });
 
-  test('lista ofertas com fornecedor, ingrediente e unidade aninhados', async ({ page }) => {
+  test('lista unidades de medida na aba própria', async ({ page }) => {
     const assertNoUnhandledRequests = await installApiMocks(page, {
-      'GET /api/ingrediente-fornecedor': (route) => fulfillJson(route, [offerWire]),
+      'GET /api/unidade-medida': (route) => fulfillJson(route, [unitWire]),
     });
 
-    await page.goto('/suppliers?aba=ofertas');
+    await page.goto('/suprimentos?aba=unidades');
 
-    await expect(page).toHaveURL(/\/suppliers\?aba=ofertas$/);
-    await expect(page.getByRole('tab', { name: 'Ofertas' })).toHaveAttribute(
+    await expect(page).toHaveURL(/\/ingredients\?aba=unidades$/);
+    await expect(page.getByRole('tab', { name: 'Unidades de medida' })).toHaveAttribute(
       'data-state',
       'active',
     );
-    await expect(visibleText(page, offerWire.nome)).toBeVisible();
-    await expect(visibleText(page, supplierWire.nome)).toBeVisible();
-    await expect(visibleText(page, ingredientWire.nome)).toBeVisible();
-    await expect(visibleText(page, '5 kg')).toBeVisible();
-    await expect(visibleText(page, /24,90/)).toBeVisible();
+    await expect(visibleText(page, unitWire.nome)).toBeVisible();
+    await expect(visibleText(page, unitWire.sigla)).toBeVisible();
+    await expect(visibleText(page, /#20/)).toBeVisible();
 
     assertNoUnhandledRequests();
   });
 
-  test('cadastra oferta e refaz a consulta das ofertas', async ({ page }) => {
-    const offers = [offerWire];
+  test('cadastra unidade de medida e refaz a consulta', async ({ page }) => {
+    const units = [unitWire];
+    let getAttempts = 0;
+    let postAttempts = 0;
+    let receivedBody: unknown;
+
+    const assertNoUnhandledRequests = await installApiMocks(page, {
+      'GET /api/unidade-medida': (route) => {
+        getAttempts += 1;
+        return fulfillJson(route, units);
+      },
+      'POST /api/unidade-medida': async (route, request) => {
+        postAttempts += 1;
+        receivedBody = request.postDataJSON();
+        units.push({ id: 21, nome: 'Litro', sigla: 'L' });
+        await fulfillEmpty(route);
+      },
+    });
+
+    await page.goto('/ingredients?aba=unidades');
+    await expect(visibleText(page, unitWire.nome)).toBeVisible();
+    await page.getByRole('button', { name: 'Nova unidade de medida' }).click();
+    await page.getByLabel(/^Nome/).fill('Litro');
+    await page.getByLabel(/^Sigla/).fill('L');
+    await page.getByRole('button', { name: 'Salvar unidade de medida' }).dblclick();
+
+    await expect.poll(() => receivedBody).toEqual({ nome: 'Litro', sigla: 'L' });
+    await expect(visibleText(page, 'Litro')).toBeVisible();
+    expect(getAttempts).toBeGreaterThanOrEqual(2);
+    expect(postAttempts).toBe(1);
+
+    assertNoUnhandledRequests();
+  });
+
+  test('cadastra tipo de ingrediente e refaz a consulta', async ({ page }) => {
+    const ingredientTypes = [ingredientTypeWire];
     let getAttempts = 0;
     let receivedBody: unknown;
 
     const assertNoUnhandledRequests = await installApiMocks(page, {
-      'GET /api/ingrediente-fornecedor': (route) => {
+      'GET /api/tipo-ingrediente': (route) => {
         getAttempts += 1;
-        return fulfillJson(route, offers);
+        return fulfillJson(route, ingredientTypes);
       },
-      'GET /api/fornecedor': (route) => fulfillJson(route, [supplierWire]),
-      'GET /api/ingrediente': (route) => fulfillJson(route, [ingredientWire]),
       'GET /api/unidade-medida': (route) => fulfillJson(route, [unitWire]),
-      'POST /api/ingrediente-fornecedor': async (route, request) => {
+      'POST /api/tipo-ingrediente': async (route, request) => {
         receivedBody = request.postDataJSON();
-        offers.push({
-          ...offerWire,
-          id: 31,
-          nome: 'Farinha Especial 10 kg',
-          preco: 42.5,
-          quantidade: 10,
+        ingredientTypes.push({
+          idTipoIngrediente: 11,
+          nome: 'Fermento seco',
+          quantidadeEstoque: 0,
+          unidadeMedida: unitWire,
         });
-        await route.fulfill({ status: 204 });
+        await fulfillEmpty(route);
       },
     });
 
-    await page.goto('/suppliers?aba=ofertas');
-    await expect(visibleText(page, offerWire.nome)).toBeVisible();
+    await page.goto('/ingredients');
+    await expect(visibleText(page, ingredientTypeWire.nome)).toBeVisible();
+    await page.getByRole('button', { name: 'Novo tipo de ingrediente' }).click();
+    await page.getByLabel(/^Nome/).fill('Fermento seco');
+    await page.getByLabel(/^Estoque inicial/).fill('0');
+    await page.getByRole('combobox', { name: /^Unidade de medida/ }).selectOption('20');
+    await page.getByRole('button', { name: 'Salvar tipo de ingrediente' }).click();
 
-    await page.getByRole('button', { name: 'Nova oferta' }).click();
-    const offerDialog = page.getByRole('dialog', { name: 'Vincular oferta de fornecedor' });
-    await offerDialog.getByRole('combobox', { name: /^Fornecedor/ }).selectOption('1');
-    await offerDialog.getByRole('combobox', { name: /^Ingrediente/ }).selectOption('10');
-    await offerDialog.getByLabel(/comercial/i).fill('Farinha Especial 10 kg');
-    await offerDialog.getByLabel(/^Quantidade/).fill('10');
-    await offerDialog.getByRole('combobox', { name: /^Unidade/ }).selectOption('20');
-    await offerDialog.getByLabel(/^Preço/).fill('42,50');
-    await offerDialog.getByRole('button', { name: 'Salvar oferta' }).click();
+    await expect.poll(() => receivedBody).toEqual({
+      nome: 'Fermento seco',
+      quantidadeEstoque: 0,
+      idUnidadeMedida: 20,
+    });
+    await expect(visibleText(page, 'Fermento seco')).toBeVisible();
+    expect(getAttempts).toBeGreaterThanOrEqual(2);
+
+    assertNoUnhandledRequests();
+  });
+
+  test('lista ingredientes comerciais com fornecedor e tipo aninhados', async ({ page }) => {
+    const assertNoUnhandledRequests = await installApiMocks(page, {
+      'GET /api/ingrediente': (route) => fulfillJson(route, [ingredientWire]),
+    });
+
+    await page.goto('/suppliers?aba=ingredientes');
+
+    await expect(page).toHaveURL(/\/suppliers\?aba=ingredientes$/);
+    await expect(page.getByRole('tab', { name: 'Ingredientes por fornecedor' })).toHaveAttribute(
+      'data-state',
+      'active',
+    );
+    await expect(visibleText(page, ingredientWire.nome)).toBeVisible();
+    await expect(visibleText(page, supplierWire.nome)).toBeVisible();
+    await expect(visibleText(page, ingredientTypeWire.nome)).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: /preço/i })).toHaveCount(0);
+
+    assertNoUnhandledRequests();
+  });
+
+  test('cadastra ingrediente comercial e envia somente os campos aceitos', async ({ page }) => {
+    const ingredients = [ingredientWire];
+    let getAttempts = 0;
+    let postAttempts = 0;
+    let receivedBody: unknown;
+
+    const assertNoUnhandledRequests = await installApiMocks(page, {
+      'GET /api/ingrediente': (route) => {
+        getAttempts += 1;
+        return fulfillJson(route, ingredients);
+      },
+      'GET /api/fornecedor': (route) => fulfillJson(route, [supplierWire]),
+      'GET /api/tipo-ingrediente': (route) => fulfillJson(route, [ingredientTypeWire]),
+      'POST /api/ingrediente': async (route, request) => {
+        postAttempts += 1;
+        receivedBody = request.postDataJSON();
+        ingredients.push({
+          id: 31,
+          nome: 'Farinha Especial',
+          fornecedor: supplierWire,
+          tipoIngrediente: ingredientTypeWire,
+        });
+        await fulfillEmpty(route);
+      },
+    });
+
+    await page.goto('/suppliers?aba=ingredientes');
+    await expect(visibleText(page, ingredientWire.nome)).toBeVisible();
+    await page.getByRole('button', { name: 'Novo ingrediente' }).click();
+    await page.getByRole('combobox', { name: /^Fornecedor/ }).selectOption('1');
+    await page.getByRole('combobox', { name: /^Tipo de ingrediente/ }).selectOption('10');
+    await page.getByLabel(/^Nome comercial/).fill('Farinha Especial');
+    await page.getByRole('button', { name: 'Salvar ingrediente' }).click();
 
     await expect.poll(() => receivedBody).toEqual({
       idFornecedor: 1,
-      idUnidadeMedida: 20,
-      idIngrediente: 10,
-      preco: 42.5,
-      quantidade: 10,
-      nome: 'Farinha Especial 10 kg',
+      idTipoIngrediente: 10,
+      nome: 'Farinha Especial',
     });
-    await expect(visibleText(page, 'Farinha Especial 10 kg')).toBeVisible();
+    await expect(visibleText(page, 'Farinha Especial')).toBeVisible();
     expect(getAttempts).toBeGreaterThanOrEqual(2);
+    expect(postAttempts).toBe(1);
 
     assertNoUnhandledRequests();
   });

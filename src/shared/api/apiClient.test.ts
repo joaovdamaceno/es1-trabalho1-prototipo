@@ -48,6 +48,50 @@ describe('ApiClient', () => {
     });
   });
 
+  it.each([
+    'http://ia.example.com/chat',
+    'https://ia.example.com/chat',
+  ])('usa a URL absoluta %s sem concatenar a URL base', async (absoluteUrl) => {
+    const fetchImplementation = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Olá' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    const client = new ApiClient({
+      baseUrl: '/api',
+      fetchImplementation: fetchImplementation as unknown as typeof fetch,
+    });
+
+    await expect(
+      client.post(absoluteUrl, { message: 'Oi' }),
+    ).resolves.toEqual({ message: 'Olá' });
+    expect(fetchImplementation).toHaveBeenCalledWith(
+      absoluteUrl,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ message: 'Oi' }),
+      }),
+    );
+  });
+
+  it('não duplica uma base relativa que já faz parte do caminho', async () => {
+    const fetchImplementation = vi.fn().mockResolvedValue(
+      new Response(null, { status: 204 }),
+    );
+    const client = new ApiClient({
+      baseUrl: '/api',
+      fetchImplementation: fetchImplementation as unknown as typeof fetch,
+    });
+
+    await client.post('/api/chat', { mensagem: 'Olá' });
+
+    expect(fetchImplementation).toHaveBeenCalledWith(
+      '/api/chat',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
   it('preserva a classificação HTTP quando o corpo de erro contém JSON inválido', async () => {
     const fetchImplementation = vi.fn().mockResolvedValue(
       new Response('{incompleto', {

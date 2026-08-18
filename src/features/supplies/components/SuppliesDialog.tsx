@@ -8,6 +8,7 @@ interface SuppliesDialogProps {
   triggerLabel: string;
   title: string;
   description: string;
+  closingDisabled?: boolean;
   children: ReactNode;
 }
 
@@ -17,6 +18,7 @@ export function SuppliesDialog({
   triggerLabel,
   title,
   description,
+  closingDisabled = false,
   children,
 }: SuppliesDialogProps) {
   return (
@@ -33,7 +35,15 @@ export function SuppliesDialog({
 
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[min(90vh,48rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl focus:outline-none sm:p-6">
+        <Dialog.Content
+          className="fixed left-1/2 top-1/2 z-50 max-h-[min(90vh,48rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl focus:outline-none sm:p-6"
+          onEscapeKeyDown={(event) => {
+            if (closingDisabled) event.preventDefault();
+          }}
+          onPointerDownOutside={(event) => {
+            if (closingDisabled) event.preventDefault();
+          }}
+        >
           <div className="pr-10">
             <Dialog.Title className="text-xl font-semibold text-foreground">
               {title}
@@ -47,6 +57,7 @@ export function SuppliesDialog({
             <button
               type="button"
               aria-label="Fechar janela"
+              disabled={closingDisabled}
               className="absolute right-4 top-4 inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X aria-hidden="true" className="h-5 w-5" />

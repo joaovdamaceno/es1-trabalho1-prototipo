@@ -2,26 +2,37 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { Handshake, PackageSearch } from 'lucide-react';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
-import { OfferSection } from '../components/OfferSection';
 import { SupplierSection } from '../components/SupplierSection';
+import { SupplierIngredientSection } from '../components/SupplierIngredientSection';
 
-type SupplierTab = 'fornecedores' | 'ofertas';
+type SupplierTab = 'fornecedores' | 'ingredientes';
 
 const isSupplierTab = (value: string | null): value is SupplierTab =>
-  value === 'fornecedores' || value === 'ofertas';
+  value === 'fornecedores' || value === 'ingredientes';
 
 export function SuppliersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParameter = searchParams.get('aba');
-  const activeTab: SupplierTab = isSupplierTab(tabParameter) ? tabParameter : 'fornecedores';
+  const activeTab: SupplierTab = tabParameter === 'ofertas'
+    ? 'ingredientes'
+    : isSupplierTab(tabParameter)
+      ? tabParameter
+      : 'fornecedores';
 
   useEffect(() => {
     if (isSupplierTab(tabParameter)) return;
-    setSearchParams({ aba: 'fornecedores' }, { replace: true });
-  }, [setSearchParams, tabParameter]);
+
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.set('aba', tabParameter === 'ofertas' ? 'ingredientes' : 'fornecedores');
+    setSearchParams(nextSearchParams, { replace: true });
+  }, [searchParams, setSearchParams, tabParameter]);
 
   const changeTab = (value: string) => {
-    if (isSupplierTab(value)) setSearchParams({ aba: value });
+    if (!isSupplierTab(value)) return;
+
+    const nextSearchParams = new URLSearchParams(searchParams);
+    nextSearchParams.set('aba', value);
+    setSearchParams(nextSearchParams);
   };
 
   return (
@@ -39,18 +50,18 @@ export function SuppliersPage() {
         </Tabs.Trigger>
         <Tabs.Trigger
           className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm"
-          value="ofertas"
+          value="ingredientes"
         >
           <PackageSearch aria-hidden="true" className="h-4 w-4" />
-          Ofertas
+          Ingredientes por fornecedor
         </Tabs.Trigger>
       </Tabs.List>
 
       <Tabs.Content className="outline-none" value="fornecedores">
         <SupplierSection />
       </Tabs.Content>
-      <Tabs.Content className="outline-none" value="ofertas">
-        <OfferSection />
+      <Tabs.Content className="outline-none" value="ingredientes">
+        <SupplierIngredientSection />
       </Tabs.Content>
     </Tabs.Root>
   );

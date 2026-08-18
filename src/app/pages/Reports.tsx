@@ -1,153 +1,198 @@
+import {
+  AlertTriangle,
+  DollarSign,
+  FileText,
+  Package,
+  TrendingDown,
+  TrendingUp,
+  Users,
+} from 'lucide-react';
 import { useState } from 'react';
-import { useData } from '../context/useData';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
 import { Card, CardContent, CardHeader } from '../components/ui/card';
-import { FileText, TrendingUp, TrendingDown, DollarSign, Users, Package, AlertTriangle } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { Input } from '../components/ui/input';
+import { calculateSaleTotal } from '../context/domainCalculations';
+import { useData } from '../context/useData';
+
+interface ProductSalesSummary {
+  id: string;
+  name: string;
+  quantity: number;
+  revenue: number;
+  costPrice: number;
+}
+
+interface BuyerSummary {
+  id: string;
+  name: string;
+  total: number;
+  purchases: number;
+}
+
+const currencyFormatter = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+});
+
+const formatDate = (value: string) =>
+  new Date(`${value}T00:00:00`).toLocaleDateString('pt-BR');
 
 export const Reports = () => {
   const { products, sales, productions, losses, customers } = useData();
   const [startDate, setStartDate] = useState('2026-06-01');
   const [endDate, setEndDate] = useState('2026-06-13');
 
-  const filterByDate = <T extends { date: string }>(items: T[]) => {
-    return items.filter(item => {
-      const itemDate = new Date(item.date);
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-      return itemDate >= start && itemDate <= end;
+  const isInPeriod = (date: string) => date >= startDate && date <= endDate;
+  const filteredSales = sales.filter((sale) => isInPeriod(sale.date));
+  const filteredProductions = productions.filter((production) => isInPeriod(production.date));
+  const filteredLosses = losses.filter((loss) => isInPeriod(loss.date));
+
+  const productSales = new Map<string, ProductSalesSummary>(
+    products.map((product) => [
+      product.id,
+      {
+        id: product.id,
+        name: product.name,
+        quantity: 0,
+        revenue: 0,
+        costPrice: product.costPrice,
+      },
+    ]),
+  );
+
+  filteredSales.forEach((sale) => {
+    sale.items.forEach((item) => {
+      const productSummary = productSales.get(item.productId);
+      if (!productSummary) return;
+
+      productSummary.quantity += item.quantity;
+      productSummary.revenue += item.quantity * item.unitPrice;
     });
-  };
-
-  const filteredSales = filterByDate(sales);
-  const filteredProductions = filterByDate(productions);
-  const filteredLosses = filterByDate(losses);
-
-  // Produtos mais vendidos
-  const productSales = products.reduce((acc, product) => {
-    acc[product.name] = { name: product.name, quantity: 0, revenue: 0 };
-    return acc;
-  }, {} as Record<string, { name: string; quantity: number; revenue: number }>);
-
-  filteredSales.flatMap(sale => sale.items).forEach((item) => {
-    const product = products.find(p => p.id === item.productId);
-    if (product) {
-      const productSummary = productSales[product.name];
-      if (productSummary) {
-        productSummary.quantity += item.quantity;
-        productSummary.revenue += item.quantity * item.unitPrice;
-      }
-    }
   });
 
-  const mostSoldProducts = Object.values(productSales)
-    .sort((a, b) => b.quantity - a.quantity)
+  const productSalesList = [...productSales.values()];
+  const mostSoldProducts = [...productSalesList]
+    .sort((left, right) => right.quantity - left.quantity)
+    .slice(0, 5);
+  const leastSoldProducts = [...productSalesList]
+    .sort((left, right) => left.quantity - right.quantity)
+    .slice(0, 5);
+  const mostProfitableProducts = productSalesList
+    .map((product) => ({
+      ...product,
+      profit: product.revenue - product.costPrice * product.quantity,
+    }))
+    .sort((left, right) => right.profit - left.profit)
     .slice(0, 5);
 
-  const leastSoldProducts = Object.values(productSales)
-    .sort((a, b) => a.quantity - b.quantity)
+  const buyers = new Map<string, BuyerSummary>();
+  filteredSales.forEach((sale) => {
+    const customer = customers.find((item) => item.id === sale.customerId);
+    const current = buyers.get(sale.customerId);
+    const saleTotal = calculateSaleTotal(sale);
+
+    if (current) {
+      current.total += saleTotal;
+      current.purchases += 1;
+      return;
+    }
+
+    buyers.set(sale.customerId, {
+      id: sale.customerId,
+      name: customer?.name ?? 'Cliente não encontrado',
+      total: saleTotal,
+      purchases: 1,
+    });
+  });
+
+  const topBuyers = [...buyers.values()]
+    .sort((left, right) => right.total - left.total)
     .slice(0, 5);
+  const totalSales = filteredSales.reduce(
+    (total, sale) => total + calculateSaleTotal(sale),
+    0,
+  );
+  const totalProduction = filteredProductions.reduce(
+    (total, production) => total + production.quantity,
+    0,
+  );
+  const totalLosses = filteredLosses.reduce((total, loss) => total + loss.quantity, 0);
 
-  // Produtos mais lucrativos
-  const mostProfitableProducts = Object.values(productSales)
-    .map(ps => {
-      const product = products.find(p => p.name === ps.name);
-      const profit = product ? ps.revenue - (product.estimatedCost * ps.quantity) : 0;
-      return { ...ps, profit };
-    })
-    .sort((a, b) => b.profit - a.profit)
-    .slice(0, 5);
-
-  // Maiores compradores
-  const topBuyers = filteredSales
-    .reduce((acc, sale) => {
-      const customer = customers.find(c => c.id === sale.customerId);
-      const buyerName = customer?.name || 'Cliente Balcão';
-      if (!acc[buyerName]) {
-        acc[buyerName] = { name: buyerName, total: 0, purchases: 0 };
-      }
-      acc[buyerName].total += sale.total;
-      acc[buyerName].purchases += 1;
-      return acc;
-    }, {} as Record<string, { name: string; total: number; purchases: number }>);
-
-  const topBuyersList = Object.values(topBuyers)
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 5);
-
-  // Total vendido
-  const totalSales = filteredSales.reduce((sum, sale) => sum + sale.total, 0);
-
-  // Quantidade produzida
-  const totalProduction = filteredProductions.reduce((sum, p) => sum + p.quantity, 0);
-
-  // Total de perdas
-  const totalLosses = filteredLosses.reduce((sum, l) => sum + l.quantity, 0);
-
-  // Dados para gráficos
-  const salesByDay = filteredSales.reduce((acc, sale) => {
-    const date = new Date(sale.date).toLocaleDateString('pt-BR');
-    acc[date] = (acc[date] || 0) + sale.total;
-    return acc;
-  }, {} as Record<string, number>);
-
-  const salesChartData = Object.entries(salesByDay).map(([date, total]) => ({
-    data: date,
-    total,
-  }));
+  const salesByDay = new Map<string, number>();
+  filteredSales.forEach((sale) => {
+    salesByDay.set(
+      sale.date,
+      (salesByDay.get(sale.date) ?? 0) + calculateSaleTotal(sale),
+    );
+  });
+  const salesChartData = [...salesByDay.entries()]
+    .sort(([leftDate], [rightDate]) => leftDate.localeCompare(rightDate))
+    .map(([date, total]) => ({ date: formatDate(date), total }));
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-foreground mb-2">Relatórios e Consultas Gerenciais</h1>
+        <h1 className="mb-2 text-2xl font-bold text-foreground">
+          Relatórios e Consultas Gerenciais
+        </h1>
         <p className="text-muted-foreground">
           Análise de desempenho e indicadores do período selecionado
         </p>
       </div>
 
-      {/* Filtros */}
       <Card>
         <CardContent>
-          <div className="flex flex-wrap gap-4 items-end">
+          <div className="flex flex-wrap items-end gap-4">
             <Input
               label="Data Inicial"
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(event) => setStartDate(event.target.value)}
             />
             <Input
               label="Data Final"
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(event) => setEndDate(event.target.value)}
             />
-            <Button>
-              <FileText className="w-4 h-4" />
+            <Button type="button">
+              <FileText aria-hidden="true" className="h-4 w-4" />
               Consultar
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      {/* Cards de resumo */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <Card>
           <CardContent className="flex items-center gap-4">
-            <div className="p-3 bg-primary/10 rounded-lg">
-              <DollarSign className="w-6 h-6 text-primary" />
+            <div className="rounded-lg bg-primary/10 p-3">
+              <DollarSign aria-hidden="true" className="h-6 w-6 text-primary" />
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Total Vendido</p>
-              <p className="text-2xl font-bold text-foreground">R$ {totalSales.toFixed(2)}</p>
+              <p className="text-2xl font-bold text-foreground">
+                {currencyFormatter.format(totalSales)}
+              </p>
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="flex items-center gap-4">
-            <div className="p-3 bg-primary/10 rounded-lg">
-              <Package className="w-6 h-6 text-primary" />
+            <div className="rounded-lg bg-primary/10 p-3">
+              <Package aria-hidden="true" className="h-6 w-6 text-primary" />
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Quantidade Produzida</p>
@@ -158,8 +203,8 @@ export const Reports = () => {
 
         <Card>
           <CardContent className="flex items-center gap-4">
-            <div className="p-3 bg-destructive/10 rounded-lg">
-              <AlertTriangle className="w-6 h-6 text-destructive" />
+            <div className="rounded-lg bg-destructive/10 p-3">
+              <AlertTriangle aria-hidden="true" className="h-6 w-6 text-destructive" />
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Perdas de Produtos</p>
@@ -169,46 +214,52 @@ export const Reports = () => {
         </Card>
       </div>
 
-      {/* Gráfico de vendas */}
       <Card>
         <CardHeader>
-          <h3 className="font-semibold text-foreground">Vendas por Dia</h3>
+          <h2 className="font-semibold text-foreground">Vendas por Dia</h2>
         </CardHeader>
         <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={salesChartData}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="data" />
-              <YAxis />
-              <Tooltip />
-              <Line type="monotone" dataKey="total" stroke="#d97706" strokeWidth={2} />
-            </LineChart>
-          </ResponsiveContainer>
+          {salesChartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={salesChartData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis />
+                <Tooltip />
+                <Line type="monotone" dataKey="total" stroke="#d97706" strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="py-12 text-center text-muted-foreground">
+              Nenhuma venda no período selecionado
+            </p>
+          )}
         </CardContent>
       </Card>
 
-      {/* Produtos mais vendidos e menos vendidos */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-foreground flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-primary" />
+            <h2 className="flex items-center gap-2 font-semibold text-foreground">
+              <TrendingUp aria-hidden="true" className="h-5 w-5 text-primary" />
               Produtos Mais Vendidos
-            </h3>
+            </h2>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {mostSoldProducts.map((product, index) => (
-                <div key={index} className="flex justify-between items-center p-3 bg-secondary rounded-lg">
+              {mostSoldProducts.map((product) => (
+                <div key={product.id} className="flex items-center justify-between rounded-lg bg-secondary p-3">
                   <div>
                     <p className="font-medium text-foreground">{product.name}</p>
                     <p className="text-sm text-muted-foreground">{product.quantity} unidades</p>
                   </div>
-                  <p className="text-primary font-bold">R$ {product.revenue.toFixed(2)}</p>
+                  <p className="font-bold text-primary">
+                    {currencyFormatter.format(product.revenue)}
+                  </p>
                 </div>
               ))}
               {mostSoldProducts.length === 0 && (
-                <p className="text-center text-muted-foreground py-4">Nenhum dado disponível</p>
+                <p className="py-4 text-center text-muted-foreground">Nenhum dado disponível</p>
               )}
             </div>
           </CardContent>
@@ -216,84 +267,91 @@ export const Reports = () => {
 
         <Card>
           <CardHeader>
-            <h3 className="font-semibold text-foreground flex items-center gap-2">
-              <TrendingDown className="w-5 h-5 text-muted-foreground" />
+            <h2 className="flex items-center gap-2 font-semibold text-foreground">
+              <TrendingDown aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
               Produtos Menos Vendidos
-            </h3>
+            </h2>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {leastSoldProducts.map((product, index) => (
-                <div key={index} className="flex justify-between items-center p-3 bg-secondary rounded-lg">
+              {leastSoldProducts.map((product) => (
+                <div key={product.id} className="flex items-center justify-between rounded-lg bg-secondary p-3">
                   <div>
                     <p className="font-medium text-foreground">{product.name}</p>
                     <p className="text-sm text-muted-foreground">{product.quantity} unidades</p>
                   </div>
-                  <p className="text-muted-foreground font-bold">R$ {product.revenue.toFixed(2)}</p>
+                  <p className="font-bold text-muted-foreground">
+                    {currencyFormatter.format(product.revenue)}
+                  </p>
                 </div>
               ))}
               {leastSoldProducts.length === 0 && (
-                <p className="text-center text-muted-foreground py-4">Nenhum dado disponível</p>
+                <p className="py-4 text-center text-muted-foreground">Nenhum dado disponível</p>
               )}
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Produtos mais lucrativos */}
       <Card>
         <CardHeader>
-          <h3 className="font-semibold text-foreground flex items-center gap-2">
-            <DollarSign className="w-5 h-5 text-primary" />
+          <h2 className="flex items-center gap-2 font-semibold text-foreground">
+            <DollarSign aria-hidden="true" className="h-5 w-5 text-primary" />
             Produtos Mais Lucrativos
-          </h3>
+          </h2>
         </CardHeader>
         <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={mostProfitableProducts}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="name" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="profit" fill="#d97706" name="Lucro (R$)" />
-            </BarChart>
-          </ResponsiveContainer>
+          {mostProfitableProducts.length > 0 ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={mostProfitableProducts}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="name" />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey="profit" fill="#d97706" name="Lucro (R$)" />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="py-12 text-center text-muted-foreground">Nenhum dado disponível</p>
+          )}
         </CardContent>
       </Card>
 
-      {/* Maiores compradores */}
       <Card>
         <CardHeader>
-          <h3 className="font-semibold text-foreground flex items-center gap-2">
-            <Users className="w-5 h-5 text-primary" />
+          <h2 className="flex items-center gap-2 font-semibold text-foreground">
+            <Users aria-hidden="true" className="h-5 w-5 text-primary" />
             Maiores Compradores
-          </h3>
+          </h2>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full">
+              <caption className="sr-only">Maiores compradores no período</caption>
               <thead className="bg-secondary">
                 <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Cliente</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Nº de Compras</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Total Comprado</th>
+                  <th scope="col" className="px-6 py-3 text-left text-sm font-semibold text-foreground">Cliente</th>
+                  <th scope="col" className="px-6 py-3 text-left text-sm font-semibold text-foreground">Nº de Compras</th>
+                  <th scope="col" className="px-6 py-3 text-left text-sm font-semibold text-foreground">Total Comprado</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {topBuyersList.map((buyer, index) => (
-                  <tr key={index} className="hover:bg-secondary/50">
+                {topBuyers.map((buyer) => (
+                  <tr key={buyer.id} className="hover:bg-secondary/50">
                     <td className="px-6 py-4 text-sm font-medium text-foreground">{buyer.name}</td>
                     <td className="px-6 py-4 text-sm text-muted-foreground">{buyer.purchases}</td>
                     <td className="px-6 py-4 text-sm font-bold text-primary">
-                      R$ {buyer.total.toFixed(2)}
+                      {currencyFormatter.format(buyer.total)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {topBuyersList.length === 0 && (
-              <div className="text-center py-12">
-                <p className="text-muted-foreground">Nenhum comprador registrado no período</p>
+            {topBuyers.length === 0 && (
+              <div className="py-12 text-center">
+                <p className="text-muted-foreground">
+                  Nenhum comprador registrado no período
+                </p>
               </div>
             )}
           </div>

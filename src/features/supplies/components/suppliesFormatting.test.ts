@@ -1,13 +1,11 @@
 import {
-  formatCurrency,
   formatQuantity,
   normalizeSearchText,
   parseDecimalInput,
 } from './suppliesFormatting';
 
 describe('formatação pt-BR de suprimentos', () => {
-  it('exibe moeda e quantidades no padrão brasileiro', () => {
-    expect(formatCurrency(1234.5)).toContain('1.234,50');
+  it('exibe quantidades de estoque no padrão brasileiro', () => {
     expect(formatQuantity(12.375)).toBe('12,375');
   });
 

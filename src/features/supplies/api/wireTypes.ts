@@ -9,31 +9,49 @@ export interface FornecedorCreateWireDto {
   cnpj: string;
 }
 
-export interface IngredienteWireDto {
-  idIngrediente: number;
-  nome: string | null;
+export interface TelefoneFornecedorWireDto {
+  telefone: string | null;
+  fornecedor: FornecedorWireDto;
+}
+
+export interface TelefoneFornecedorCreateWireDto {
+  telefone: string;
+  idFornecedor: number;
 }
 
 export interface UnidadeMedidaWireDto {
   id: number;
   nome: string | null;
+  sigla: string | null;
 }
 
-export interface IngredienteFornecedorWireDto {
-  id: number;
-  ingrediente: IngredienteWireDto;
-  fornecedor: FornecedorWireDto;
+export interface UnidadeMedidaCreateWireDto {
+  nome: string;
+  sigla: string;
+}
+
+export interface TipoIngredienteWireDto {
+  idTipoIngrediente: number;
   nome: string | null;
-  preco: number | null;
-  quantidade: number | null;
+  quantidadeEstoque: number | null;
   unidadeMedida: UnidadeMedidaWireDto;
 }
 
-export interface IngredienteFornecedorCreateWireDto {
-  idFornecedor: number;
+export interface TipoIngredienteCreateWireDto {
+  nome: string;
+  quantidadeEstoque: number;
   idUnidadeMedida: number;
-  idIngrediente: number;
-  preco: number;
-  quantidade: number;
+}
+
+export interface IngredienteWireDto {
+  id: number;
+  nome: string | null;
+  fornecedor: FornecedorWireDto;
+  tipoIngrediente: TipoIngredienteWireDto;
+}
+
+export interface IngredienteCreateWireDto {
+  idFornecedor: number;
+  idTipoIngrediente: number;
   nome: string;
 }

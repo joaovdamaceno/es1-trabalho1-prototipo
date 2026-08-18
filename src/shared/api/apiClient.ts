@@ -58,9 +58,23 @@ const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
 
 export const API_BASE_URL = configuredBaseUrl || DEFAULT_API_BASE_URL;
 
+const isAbsoluteHttpUrl = (path: string) => /^https?:\/\//i.test(path);
+
 const joinUrl = (baseUrl: string, path: string) => {
+  if (isAbsoluteHttpUrl(path)) {
+    return path;
+  }
+
   const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+
+  if (
+    normalizedBaseUrl.startsWith('/') &&
+    (normalizedPath === normalizedBaseUrl ||
+      normalizedPath.startsWith(`${normalizedBaseUrl}/`))
+  ) {
+    return normalizedPath;
+  }
 
   return `${normalizedBaseUrl}${normalizedPath}` || '/';
 };

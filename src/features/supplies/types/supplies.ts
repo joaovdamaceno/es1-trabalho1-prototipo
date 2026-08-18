@@ -4,36 +4,54 @@ export interface Supplier {
   cnpj: string;
 }
 
-export interface Ingredient {
-  id: number;
-  name: string;
+export interface SupplierPhone {
+  phone: string;
+  supplier: Supplier;
 }
 
 export interface UnitOfMeasure {
   id: number;
   name: string;
+  abbreviation: string;
 }
 
-export interface SupplierIngredient {
+export interface IngredientType {
   id: number;
   name: string;
-  price: number;
-  quantity: number;
-  supplier: Supplier;
-  ingredient: Ingredient;
+  stockQuantity: number | null;
   unitOfMeasure: UnitOfMeasure;
 }
 
-export interface CreateSupplierInput {
+export interface Ingredient {
+  id: number;
+  name: string;
+  supplier: Supplier;
+  ingredientType: IngredientType;
+}
+
+export interface CreateSupplier {
   name: string;
   cnpj: string;
 }
 
-export interface CreateSupplierIngredientInput {
+export interface CreateSupplierPhone {
+  phone: string;
   supplierId: number;
-  ingredientId: number;
-  unitOfMeasureId: number;
+}
+
+export interface CreateUnitOfMeasure {
   name: string;
-  price: number;
-  quantity: number;
+  abbreviation: string;
+}
+
+export interface CreateIngredientType {
+  name: string;
+  stockQuantity: number;
+  unitOfMeasureId: number;
+}
+
+export interface CreateIngredient {
+  supplierId: number;
+  ingredientTypeId: number;
+  name: string;
 }

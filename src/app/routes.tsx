@@ -4,6 +4,11 @@ import { LegacySuppliesRedirect } from './components/LegacySuppliesRedirect';
 import { Layout } from './components/Layout';
 import { RouteError } from './components/RouteError';
 
+const AssistantPage = lazy(() =>
+  import('@/features/assistant/pages/AssistantPage').then(({ AssistantPage: Page }) => ({
+    default: Page,
+  })),
+);
 const Customers = lazy(() =>
   import('./pages/Customers').then(({ Customers: Page }) => ({ default: Page })),
 );
@@ -64,11 +69,13 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate replace to="/products" /> },
       { path: 'products', element: withRouteLoading(<Products />) },
+      { path: 'assistente', element: withRouteLoading(<AssistantPage />) },
+      { path: 'assistant', element: <Navigate replace to="/assistente" /> },
       { path: 'recipes', element: <Navigate replace to="/products" /> },
       { path: 'dashboard', element: <Navigate replace to="/products" /> },
       { path: 'ingredients', element: withRouteLoading(<IngredientsPage />) },
       { path: 'suppliers', element: withRouteLoading(<SuppliersPage />) },
-      { path: 'offers', element: <Navigate replace to="/suppliers?aba=ofertas" /> },
+      { path: 'offers', element: <Navigate replace to="/suppliers?aba=ingredientes" /> },
       { path: 'suprimentos', element: <LegacySuppliesRedirect /> },
       { path: 'purchases', element: withRouteLoading(<Purchases />) },
       { path: 'customers', element: withRouteLoading(<Customers />) },

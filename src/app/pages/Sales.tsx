@@ -1,101 +1,137 @@
-import { useState } from 'react';
-import { useData } from '../context/useData';
-import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Select } from '../components/ui/select';
-import { Modal } from '../components/ui/Modal';
-import { Card } from '../components/ui/card';
 import { Plus, Trash2 } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { Modal } from '../components/ui/Modal';
+import { Select } from '../components/ui/select';
+import type { SaleItem } from '../context/DataContext';
+import { calculateSaleTotal } from '../context/domainCalculations';
+import { useData } from '../context/useData';
 
-interface SaleItem {
-  productId: string;
-  quantity: number;
-  unitPrice: number;
-}
+const currencyFormatter = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+});
+
+const getToday = () => {
+  const date = new Date();
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return localDate.toISOString().slice(0, 10);
+};
+
+const formatDate = (value: string) =>
+  new Date(`${value}T00:00:00`).toLocaleDateString('pt-BR');
 
 export const Sales = () => {
-  const { sales, products, customers, addSale } = useData();
+  const { sales, products, customers, customerTypes, addSale } = useData();
+  const defaultCustomerId = customers[0]?.id ?? '';
+  const draftItemCounter = useRef(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({
-    date: new Date().toISOString().slice(0, 10),
-    customerType: 'balcao' as 'balcao' | 'atacado',
-    customerId: '',
+    date: getToday(),
+    customerId: defaultCustomerId,
   });
   const [saleItems, setSaleItems] = useState<SaleItem[]>([]);
 
   const handleAddItem = () => {
-    setSaleItems([...saleItems, { productId: '', quantity: 0, unitPrice: 0 }]);
+    draftItemCounter.current += 1;
+    setSaleItems((current) => [
+      ...current,
+      {
+        id: `draft-${draftItemCounter.current}`,
+        productId: '',
+        quantity: 1,
+        unitPrice: 0,
+      },
+    ]);
   };
 
-  const handleRemoveItem = (index: number) => {
-    setSaleItems(saleItems.filter((_, i) => i !== index));
+  const handleRemoveItem = (id: string) => {
+    setSaleItems((current) => current.filter((item) => item.id !== id));
   };
 
-  const handleItemChange = (index: number, field: keyof SaleItem, value: string | number) => {
-    const updated = [...saleItems];
-    const currentItem = updated[index];
-    if (!currentItem) return;
+  const handleItemChange = (
+    id: string,
+    field: 'productId' | 'quantity' | 'unitPrice',
+    value: string,
+  ) => {
+    setSaleItems((current) =>
+      current.map((item) => {
+        if (item.id !== id) return item;
 
-    if (field === 'productId') {
-      const productId = String(value);
-      const product = products.find(p => p.id === productId);
-      updated[index] = { ...currentItem, productId, unitPrice: product?.salePrice || 0 };
-    } else {
-      const numericValue = typeof value === 'string' ? parseFloat(value) : value;
-      updated[index] = field === 'quantity'
-        ? { ...currentItem, quantity: numericValue }
-        : { ...currentItem, unitPrice: numericValue };
-    }
-    setSaleItems(updated);
+        if (field === 'productId') {
+          const product = products.find((candidate) => candidate.id === value);
+          return { ...item, productId: value, unitPrice: product?.salePrice ?? 0 };
+        }
+
+        const numericValue = Number(value);
+        return field === 'quantity'
+          ? { ...item, quantity: numericValue }
+          : { ...item, unitPrice: numericValue };
+      }),
+    );
   };
 
-  const calculateTotal = () => {
-    return saleItems.reduce((total, item) => total + (item.quantity * item.unitPrice), 0);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const hasInvalidItem = saleItems.some(item => !item.productId || item.quantity <= 0 || item.unitPrice < 0);
-
-    if (saleItems.length === 0 || hasInvalidItem) {
-      alert('Adicione pelo menos um produto com quantidade maior que zero e valor unitario valido');
-      return;
-    }
-
-    if (formData.customerType === 'atacado' && !formData.customerId) {
-      alert('Selecione o cliente atacadista');
-      return;
-    }
-
-    const saleData = {
-      id: String(Math.max(0, ...sales.map(sale => Number(sale.id) || 0)) + 1),
-      date: formData.date,
-      customerType: formData.customerType,
-      customerId: formData.customerType === 'atacado' ? formData.customerId : undefined,
-      items: saleItems,
-      total: calculateTotal(),
-    };
-
-    addSale(saleData);
-    handleCloseModal();
-  };
+  const total = calculateSaleTotal({ items: saleItems });
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
-    setFormData({
-      date: new Date().toISOString().slice(0, 10),
-      customerType: 'balcao',
-      customerId: '',
-    });
+    setFormData({ date: getToday(), customerId: defaultCustomerId });
     setSaleItems([]);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const hasInvalidItem = saleItems.some(
+      (item) =>
+        !item.productId ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity <= 0 ||
+        !Number.isFinite(item.unitPrice) ||
+        item.unitPrice < 0,
+    );
+
+    if (saleItems.length === 0 || hasInvalidItem) {
+      window.alert(
+        'Adicione pelo menos um produto com quantidade inteira positiva e preço unitário válido.',
+      );
+      return;
+    }
+
+    if (!formData.customerId) {
+      window.alert('Selecione o cliente da venda.');
+      return;
+    }
+
+    const nextSaleId = Math.max(0, ...sales.map((sale) => Number(sale.id) || 0)) + 1;
+    const firstItemId =
+      Math.max(
+        0,
+        ...sales.flatMap((sale) => sale.items.map((item) => Number(item.id) || 0)),
+      ) + 1;
+
+    addSale({
+      id: String(nextSaleId),
+      date: formData.date,
+      customerId: formData.customerId,
+      items: saleItems.map((item, index) => ({
+        id: String(firstItemId + index),
+        productId: item.productId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
+    });
+    handleCloseModal();
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground">Vendas</h1>
         <Button onClick={() => setIsModalOpen(true)}>
-          <Plus className="w-4 h-4" />
+          <Plus aria-hidden="true" className="h-4 w-4" />
           Nova Venda
         </Button>
       </div>
@@ -103,38 +139,46 @@ export const Sales = () => {
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full">
+            <caption className="sr-only">Vendas registradas</caption>
             <thead className="bg-secondary">
               <tr>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Data</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Tipo</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Cliente</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Itens</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Total</th>
+                <th scope="col" className="px-6 py-3 text-left text-sm font-semibold text-foreground">Data</th>
+                <th scope="col" className="px-6 py-3 text-left text-sm font-semibold text-foreground">Tipo</th>
+                <th scope="col" className="px-6 py-3 text-left text-sm font-semibold text-foreground">Cliente</th>
+                <th scope="col" className="px-6 py-3 text-left text-sm font-semibold text-foreground">Itens</th>
+                <th scope="col" className="px-6 py-3 text-left text-sm font-semibold text-foreground">Total</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {sales.map((sale) => {
-                const customer = customers.find(c => c.id === sale.customerId);
+                const customer = customers.find((item) => item.id === sale.customerId);
+                const customerType = customerTypes.find(
+                  (item) => item.id === customer?.customerTypeId,
+                );
+                const isWholesale = customerType?.name.toLocaleLowerCase('pt-BR') === 'atacado';
+
                 return (
                   <tr key={sale.id} className="hover:bg-secondary/50">
-                    <td className="px-6 py-4 text-sm text-foreground">
-                      {new Date(sale.date).toLocaleDateString('pt-BR')}
-                    </td>
+                    <td className="px-6 py-4 text-sm text-foreground">{formatDate(sale.date)}</td>
                     <td className="px-6 py-4">
-                      <span className={`px-2 py-1 rounded-full text-xs ${
-                        sale.customerType === 'atacado'
-                          ? 'bg-primary/20 text-primary'
-                          : 'bg-secondary text-foreground'
-                      }`}>
-                        {sale.customerType === 'atacado' ? 'Atacado' : 'Balcão'}
+                      <span
+                        className={`rounded-full px-2 py-1 text-xs ${
+                          isWholesale
+                            ? 'bg-primary/20 text-primary'
+                            : 'bg-secondary text-foreground'
+                        }`}
+                      >
+                        {customerType?.name ?? 'Não informado'}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm text-muted-foreground">
-                      {customer?.name || 'Cliente Balcão'}
+                      {customer?.name ?? 'Cliente não encontrado'}
                     </td>
-                    <td className="px-6 py-4 text-sm text-muted-foreground">{sale.items.length} produto(s)</td>
+                    <td className="px-6 py-4 text-sm text-muted-foreground">
+                      {sale.items.length} {sale.items.length === 1 ? 'item' : 'itens'}
+                    </td>
                     <td className="px-6 py-4 text-sm font-medium text-primary">
-                      R$ {sale.total.toFixed(2)}
+                      {currencyFormatter.format(calculateSaleTotal(sale))}
                     </td>
                   </tr>
                 );
@@ -142,110 +186,100 @@ export const Sales = () => {
             </tbody>
           </table>
           {sales.length === 0 && (
-            <div className="text-center py-12">
+            <div className="py-12 text-center">
               <p className="text-muted-foreground">Nenhuma venda registrada</p>
             </div>
           )}
         </div>
       </Card>
 
-      <Modal
-        isOpen={isModalOpen}
-        onClose={handleCloseModal}
-        title="Nova Venda"
-        size="lg"
-      >
+      <Modal isOpen={isModalOpen} onClose={handleCloseModal} title="Nova Venda" size="lg">
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
+            autoFocus
             label="Data da Venda"
             type="date"
             value={formData.date}
-            onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+            onChange={(event) =>
+              setFormData((current) => ({ ...current, date: event.target.value }))
+            }
             required
           />
           <Select
-            label="Tipo de Cliente"
-            value={formData.customerType}
-            onChange={(e) => setFormData({ ...formData, customerType: e.target.value as 'balcao' | 'atacado' })}
+            label="Cliente"
+            value={formData.customerId}
+            onChange={(event) =>
+              setFormData((current) => ({ ...current, customerId: event.target.value }))
+            }
             options={[
-              { value: 'balcao', label: 'Cliente Balcão' },
-              { value: 'atacado', label: 'Atacado' },
+              { value: '', label: 'Selecione um cliente' },
+              ...customers.map((customer) => ({ value: customer.id, label: customer.name })),
             ]}
             required
           />
-          {formData.customerType === 'atacado' && (
-            <Select
-              label="Cliente"
-              value={formData.customerId}
-              onChange={(e) => setFormData({ ...formData, customerId: e.target.value })}
-              options={[
-                { value: '', label: 'Selecione um cliente' },
-                ...customers.filter(c => c.type === 'atacado').map(c => ({ value: c.id, label: c.name })),
-              ]}
-              required
-            />
-          )}
 
           <div>
-            <div className="flex justify-between items-center mb-3">
+            <div className="mb-3 flex items-center justify-between">
               <p className="block text-sm font-medium text-foreground">Produtos</p>
               <Button type="button" size="sm" onClick={handleAddItem}>
-                <Plus className="w-4 h-4" />
+                <Plus aria-hidden="true" className="h-4 w-4" />
                 Adicionar
               </Button>
             </div>
 
             <div className="space-y-3">
               {saleItems.map((item, index) => (
-                <div key={index} className="flex gap-3 items-end">
-                  <div className="flex-1">
-                    <Select
-                      value={item.productId}
-                      onChange={(e) => handleItemChange(index, 'productId', e.target.value)}
-                      options={[
-                        { value: '', label: 'Selecione um produto' },
-                        ...products.map(p => ({ value: p.id, label: p.name })),
-                      ]}
-                      required
-                    />
-                  </div>
-                  <div className="w-24">
-                    <Input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      placeholder="Qtd."
-                      value={item.quantity || ''}
-                      onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="w-32">
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="Preço"
-                      value={item.unitPrice || ''}
-                      onChange={(e) => handleItemChange(index, 'unitPrice', e.target.value)}
-                      required
-                    />
-                  </div>
+                <div key={item.id} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem_9rem_auto] sm:items-end">
+                  <Select
+                    label={`Produto ${index + 1}`}
+                    value={item.productId}
+                    onChange={(event) =>
+                      handleItemChange(item.id, 'productId', event.target.value)
+                    }
+                    options={[
+                      { value: '', label: 'Selecione um produto' },
+                      ...products.map((product) => ({ value: product.id, label: product.name })),
+                    ]}
+                    required
+                  />
+                  <Input
+                    label={`Quantidade ${index + 1}`}
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={item.quantity || ''}
+                    onChange={(event) =>
+                      handleItemChange(item.id, 'quantity', event.target.value)
+                    }
+                    required
+                  />
+                  <Input
+                    label={`Preço unitário ${index + 1}`}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={item.unitPrice || ''}
+                    onChange={(event) =>
+                      handleItemChange(item.id, 'unitPrice', event.target.value)
+                    }
+                    required
+                  />
                   <Button
                     type="button"
                     size="sm"
                     variant="destructive"
-                    onClick={() => handleRemoveItem(index)}
+                    onClick={() => handleRemoveItem(item.id)}
                     aria-label={`Remover produto ${index + 1}`}
                     title="Remover produto"
+                    className="mb-0.5"
                   >
-                    <Trash2 aria-hidden="true" className="w-4 h-4" />
+                    <Trash2 aria-hidden="true" className="h-4 w-4" />
                   </Button>
                 </div>
               ))}
 
               {saleItems.length === 0 && (
-                <p className="text-sm text-muted-foreground text-center py-4">
+                <p className="py-4 text-center text-sm text-muted-foreground">
                   Nenhum produto adicionado
                 </p>
               )}
@@ -253,9 +287,9 @@ export const Sales = () => {
           </div>
 
           {saleItems.length > 0 && (
-            <div className="p-4 bg-primary/10 rounded-lg">
+            <div className="rounded-lg bg-primary/10 p-4">
               <p className="text-lg font-bold text-primary">
-                Total: R$ {calculateTotal().toFixed(2)}
+                Total: {currencyFormatter.format(total)}
               </p>
             </div>
           )}

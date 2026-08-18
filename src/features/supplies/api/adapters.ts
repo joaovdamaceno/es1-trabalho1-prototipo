@@ -1,15 +1,22 @@
 import type {
-  CreateSupplierIngredientInput,
-  CreateSupplierInput,
+  CreateIngredient,
+  CreateIngredientType,
+  CreateSupplier,
+  CreateSupplierPhone,
+  CreateUnitOfMeasure,
   Ingredient,
+  IngredientType,
   Supplier,
-  SupplierIngredient,
+  SupplierPhone,
   UnitOfMeasure,
 } from '../types';
-import { normalizeCnpj } from '../types';
+import { normalizeCnpj, normalizePhone } from '../types';
 import type {
   FornecedorCreateWireDto,
-  IngredienteFornecedorCreateWireDto,
+  IngredienteCreateWireDto,
+  TelefoneFornecedorCreateWireDto,
+  TipoIngredienteCreateWireDto,
+  UnidadeMedidaCreateWireDto,
 } from './wireTypes';
 
 export class SupplyContractError extends Error {
@@ -51,13 +58,16 @@ const asText = (value: unknown, path: string) => {
   return value;
 };
 
-const asPositiveNumber = (value: unknown, path: string) => {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-    throw new SupplyContractError(path, value, 'número finito maior que zero');
+const asNonNegativeNumber = (value: unknown, path: string) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new SupplyContractError(path, value, 'número finito maior ou igual a zero');
   }
 
   return value;
 };
+
+const asNullableNonNegativeNumber = (value: unknown, path: string) =>
+  value === null ? null : asNonNegativeNumber(value, path);
 
 const asCnpj = (value: unknown, path: string) => {
   if (value === null || value === undefined) {
@@ -71,6 +81,15 @@ const asCnpj = (value: unknown, path: string) => {
   }
 
   return String(value);
+};
+
+const asPhone = (value: unknown, path: string) => {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new SupplyContractError(path, value, 'telefone não vazio');
+  }
+
+  const phone = normalizePhone(value);
+  return /^\d{10,11}$/.test(phone) ? phone : value.trim();
 };
 
 export const requireWireList = (value: unknown, path: string) => {
@@ -91,56 +110,83 @@ export const toSupplier = (dto: unknown): Supplier => {
   };
 };
 
-export const toIngredient = (dto: unknown): Ingredient => {
-  const record = asRecord(dto, 'ingrediente');
+export const toSupplierPhone = (dto: unknown): SupplierPhone => {
+  const record = asRecord(dto, 'telefoneFornecedor');
 
   return {
-    id: asId(record.idIngrediente, 'ingrediente.idIngrediente'),
-    name: asText(record.nome, 'ingrediente.nome'),
+    phone: asPhone(record.telefone, 'telefoneFornecedor.telefone'),
+    supplier: toSupplier(record.fornecedor),
   };
 };
 
-export const toUnitOfMeasure = (
-  dto: unknown,
-): UnitOfMeasure => {
+export const toUnitOfMeasure = (dto: unknown): UnitOfMeasure => {
   const record = asRecord(dto, 'unidadeMedida');
 
   return {
     id: asId(record.id, 'unidadeMedida.id'),
     name: asText(record.nome, 'unidadeMedida.nome'),
+    abbreviation: asText(record.sigla, 'unidadeMedida.sigla'),
   };
 };
 
-export const toSupplierIngredient = (
-  dto: unknown,
-): SupplierIngredient => {
-  const record = asRecord(dto, 'ingredienteFornecedor');
+export const toIngredientType = (dto: unknown): IngredientType => {
+  const record = asRecord(dto, 'tipoIngrediente');
 
   return {
-    id: asId(record.id, 'ingredienteFornecedor.id'),
-    name: asText(record.nome, 'ingredienteFornecedor.nome'),
-    price: asPositiveNumber(record.preco, 'ingredienteFornecedor.preco'),
-    quantity: asPositiveNumber(record.quantidade, 'ingredienteFornecedor.quantidade'),
-    supplier: toSupplier(record.fornecedor),
-    ingredient: toIngredient(record.ingrediente),
+    id: asId(record.idTipoIngrediente, 'tipoIngrediente.idTipoIngrediente'),
+    name: asText(record.nome, 'tipoIngrediente.nome'),
+    stockQuantity: asNullableNonNegativeNumber(
+      record.quantidadeEstoque,
+      'tipoIngrediente.quantidadeEstoque',
+    ),
     unitOfMeasure: toUnitOfMeasure(record.unidadeMedida),
   };
 };
 
+export const toIngredient = (dto: unknown): Ingredient => {
+  const record = asRecord(dto, 'ingrediente');
+
+  return {
+    id: asId(record.id, 'ingrediente.id'),
+    name: asText(record.nome, 'ingrediente.nome'),
+    supplier: toSupplier(record.fornecedor),
+    ingredientType: toIngredientType(record.tipoIngrediente),
+  };
+};
+
 export const toFornecedorCreateWireDto = (
-  input: CreateSupplierInput,
+  input: CreateSupplier,
 ): FornecedorCreateWireDto => ({
   nome: input.name.trim(),
   cnpj: normalizeCnpj(input.cnpj),
 });
 
-export const toIngredienteFornecedorCreateWireDto = (
-  input: CreateSupplierIngredientInput,
-): IngredienteFornecedorCreateWireDto => ({
+export const toTelefoneFornecedorCreateWireDto = (
+  input: CreateSupplierPhone,
+): TelefoneFornecedorCreateWireDto => ({
+  telefone: normalizePhone(input.phone),
   idFornecedor: input.supplierId,
+});
+
+export const toUnidadeMedidaCreateWireDto = (
+  input: CreateUnitOfMeasure,
+): UnidadeMedidaCreateWireDto => ({
+  nome: input.name.trim(),
+  sigla: input.abbreviation.trim(),
+});
+
+export const toTipoIngredienteCreateWireDto = (
+  input: CreateIngredientType,
+): TipoIngredienteCreateWireDto => ({
+  nome: input.name.trim(),
+  quantidadeEstoque: input.stockQuantity,
   idUnidadeMedida: input.unitOfMeasureId,
-  idIngrediente: input.ingredientId,
-  preco: input.price,
-  quantidade: input.quantity,
+});
+
+export const toIngredienteCreateWireDto = (
+  input: CreateIngredient,
+): IngredienteCreateWireDto => ({
+  idFornecedor: input.supplierId,
+  idTipoIngrediente: input.ingredientTypeId,
   nome: input.name.trim(),
 });

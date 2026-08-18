@@ -42,7 +42,7 @@ export function CollectionToolbar<T>({
   const sortId = `supplies-sort-${searchLabel.toLowerCase().replace(/\s+/g, '-')}`;
 
   return (
-    <div className="grid gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,auto)_auto] sm:items-end">
+    <div className="grid gap-3 rounded-xl border border-border bg-card p-3 xl:grid-cols-[minmax(0,1fr)_minmax(12rem,auto)_auto] xl:items-end">
       <div>
         <label htmlFor={searchId} className="mb-1.5 block text-sm font-medium text-foreground">
           {searchLabel}
@@ -90,7 +90,7 @@ export function CollectionToolbar<T>({
         ) : (
           <ArrowUpAZ aria-hidden="true" className="h-4 w-4" />
         )}
-        <span className="sm:hidden">{sortDirection === 'asc' ? 'Crescente' : 'Decrescente'}</span>
+        <span className="xl:hidden">{sortDirection === 'asc' ? 'Crescente' : 'Decrescente'}</span>
       </button>
     </div>
   );

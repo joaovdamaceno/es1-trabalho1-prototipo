@@ -8,9 +8,8 @@ import { z } from 'zod';
 import * as suppliesApi from '../api/suppliesApi';
 import {
   formatCnpj,
-  isValidCnpj,
   normalizeCnpj,
-  type CreateSupplierInput,
+  type CreateSupplier,
 } from '../types';
 import { SuppliesDialog } from './SuppliesDialog';
 import { getErrorMessage } from './suppliesFormatting';
@@ -22,7 +21,12 @@ const supplierSchema = z.object({
     .trim()
     .min(2, 'Informe um nome com pelo menos 2 caracteres.')
     .max(120, 'Use no máximo 120 caracteres.'),
-  cnpj: z.string().refine(isValidCnpj, 'Informe um CNPJ válido.'),
+  cnpj: z
+      .string()
+      .refine(
+          (value) => normalizeCnpj(value).length === 14,
+          'Informe 14 dígitos.',
+      ),
 });
 
 type SupplierFormValues = z.infer<typeof supplierSchema>;
@@ -34,7 +38,7 @@ export function SupplierFormDialog() {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (input: CreateSupplierInput) => suppliesApi.createSupplier(input),
+    mutationFn: (input: CreateSupplier) => suppliesApi.createSupplier(input),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: suppliesQueryKeys.suppliers() }),
   });
@@ -50,7 +54,9 @@ export function SupplierFormDialog() {
     mode: 'onBlur',
   });
 
-  const handleOpenChange = (nextOpen: boolean) => {
+  const handleOpenChange = (nextOpen: boolean, force = false) => {
+    if (!nextOpen && mutation.isPending && !force) return;
+
     setOpen(nextOpen);
     if (!nextOpen) {
       reset();
@@ -59,7 +65,7 @@ export function SupplierFormDialog() {
   };
 
   const onSubmit = handleSubmit((values) => {
-    const input: CreateSupplierInput = {
+    const input: CreateSupplier = {
       name: values.name,
       cnpj: normalizeCnpj(values.cnpj),
     };
@@ -67,7 +73,7 @@ export function SupplierFormDialog() {
     mutation.mutate(input, {
       onSuccess: () => {
         toast.success('Fornecedor cadastrado com sucesso.');
-        handleOpenChange(false);
+        handleOpenChange(false, true);
       },
     });
   });
@@ -76,6 +82,7 @@ export function SupplierFormDialog() {
     <SuppliesDialog
       open={open}
       onOpenChange={handleOpenChange}
+      closingDisabled={mutation.isPending}
       triggerLabel="Novo fornecedor"
       title="Cadastrar fornecedor"
       description="Informe a identificação fiscal do fornecedor. Os dados serão validados antes do envio."
@@ -87,6 +94,7 @@ export function SupplierFormDialog() {
           </label>
           <input
             id="supplier-name"
+            aria-required="true"
             autoFocus
             type="text"
             autoComplete="organization"
@@ -108,6 +116,7 @@ export function SupplierFormDialog() {
           </label>
           <input
             id="supplier-cnpj"
+            aria-required="true"
             type="text"
             inputMode="numeric"
             autoComplete="off"
@@ -142,6 +151,7 @@ export function SupplierFormDialog() {
           <button
             type="button"
             onClick={() => handleOpenChange(false)}
+            disabled={mutation.isPending}
             className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Cancelar
