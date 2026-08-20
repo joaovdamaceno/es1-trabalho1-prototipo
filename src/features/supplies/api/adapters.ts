@@ -67,7 +67,7 @@ const asNonNegativeNumber = (value: unknown, path: string) => {
 };
 
 const asNullableNonNegativeNumber = (value: unknown, path: string) =>
-  value === null ? null : asNonNegativeNumber(value, path);
+    value === null ? null : asNonNegativeNumber(value, path);
 
 const asCnpj = (value: unknown, path: string) => {
   if (value === null || value === undefined) {
@@ -136,8 +136,8 @@ export const toIngredientType = (dto: unknown): IngredientType => {
     id: asId(record.idTipoIngrediente, 'tipoIngrediente.idTipoIngrediente'),
     name: asText(record.nome, 'tipoIngrediente.nome'),
     stockQuantity: asNullableNonNegativeNumber(
-      record.quantidadeEstoque,
-      'tipoIngrediente.quantidadeEstoque',
+        record.quantidadeEstoque,
+        'tipoIngrediente.quantidadeEstoque',
     ),
     unitOfMeasure: toUnitOfMeasure(record.unidadeMedida),
   };
@@ -149,34 +149,38 @@ export const toIngredient = (dto: unknown): Ingredient => {
   return {
     id: asId(record.id, 'ingrediente.id'),
     name: asText(record.nome, 'ingrediente.nome'),
+    referencePrice: asNonNegativeNumber(
+        record.precoReferencia,
+        'ingrediente.precoReferencia',
+    ),
     supplier: toSupplier(record.fornecedor),
     ingredientType: toIngredientType(record.tipoIngrediente),
   };
 };
 
 export const toFornecedorCreateWireDto = (
-  input: CreateSupplier,
+    input: CreateSupplier,
 ): FornecedorCreateWireDto => ({
   nome: input.name.trim(),
   cnpj: normalizeCnpj(input.cnpj),
 });
 
 export const toTelefoneFornecedorCreateWireDto = (
-  input: CreateSupplierPhone,
+    input: CreateSupplierPhone,
 ): TelefoneFornecedorCreateWireDto => ({
   telefone: normalizePhone(input.phone),
   idFornecedor: input.supplierId,
 });
 
 export const toUnidadeMedidaCreateWireDto = (
-  input: CreateUnitOfMeasure,
+    input: CreateUnitOfMeasure,
 ): UnidadeMedidaCreateWireDto => ({
   nome: input.name.trim(),
   sigla: input.abbreviation.trim(),
 });
 
 export const toTipoIngredienteCreateWireDto = (
-  input: CreateIngredientType,
+    input: CreateIngredientType,
 ): TipoIngredienteCreateWireDto => ({
   nome: input.name.trim(),
   quantidadeEstoque: input.stockQuantity,
@@ -184,9 +188,10 @@ export const toTipoIngredienteCreateWireDto = (
 });
 
 export const toIngredienteCreateWireDto = (
-  input: CreateIngredient,
+    input: CreateIngredient,
 ): IngredienteCreateWireDto => ({
   idFornecedor: input.supplierId,
   idTipoIngrediente: input.ingredientTypeId,
   nome: input.name.trim(),
+  precoReferencia: input.referencePrice,
 });

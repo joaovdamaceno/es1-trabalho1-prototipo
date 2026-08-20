@@ -46,6 +46,7 @@ export interface TipoIngredienteCreateWireDto {
 export interface IngredienteWireDto {
   id: number;
   nome: string | null;
+  precoReferencia: number;
   fornecedor: FornecedorWireDto;
   tipoIngrediente: TipoIngredienteWireDto;
 }
@@ -54,4 +55,5 @@ export interface IngredienteCreateWireDto {
   idFornecedor: number;
   idTipoIngrediente: number;
   nome: string;
+  precoReferencia: number;
 }

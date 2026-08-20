@@ -7,15 +7,15 @@ import type {
 } from './supplies';
 
 export type SupplyValidationCode =
-  | 'required'
-  | 'too_short'
-  | 'too_long'
-  | 'invalid_cnpj'
-  | 'invalid_phone'
-  | 'invalid_id'
-  | 'invalid_number'
-  | 'must_be_non_negative'
-  | 'too_many_decimal_places';
+    | 'required'
+    | 'too_short'
+    | 'too_long'
+    | 'invalid_cnpj'
+    | 'invalid_phone'
+    | 'invalid_id'
+    | 'invalid_number'
+    | 'must_be_non_negative'
+    | 'too_many_decimal_places';
 
 export interface SupplyValidationIssue {
   field: string;
@@ -46,29 +46,29 @@ export const formatCnpj = (value: string) => {
   const digits = normalizeCnpj(value).slice(0, 14);
 
   return digits
-    .replace(/^(\d{2})(\d)/, '$1.$2')
-    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/\.(\d{3})(\d)/, '.$1/$2')
-    .replace(/(\d{4})(\d)/, '$1-$2');
+      .replace(/^(\d{2})(\d)/, '$1.$2')
+      .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+      .replace(/\.(\d{3})(\d)/, '.$1/$2')
+      .replace(/(\d{4})(\d)/, '$1-$2');
 };
 
 export const formatPhone = (value: string) => {
   const digits = normalizePhone(value).slice(0, 11);
   if (digits.length <= 10) {
     return digits
-      .replace(/^(\d{2})(\d)/, '($1) $2')
-      .replace(/(\d{4})(\d)/, '$1-$2');
+        .replace(/^(\d{2})(\d)/, '($1) $2')
+        .replace(/(\d{4})(\d)/, '$1-$2');
   }
 
   return digits
-    .replace(/^(\d{2})(\d)/, '($1) $2')
-    .replace(/(\d{5})(\d)/, '$1-$2');
+      .replace(/^(\d{2})(\d)/, '($1) $2')
+      .replace(/(\d{5})(\d)/, '$1-$2');
 };
 
 const calculateCnpjDigit = (digits: number[], weights: number[]) => {
   const total = digits.reduce(
-    (sum, digit, index) => sum + digit * (weights[index] ?? 0),
-    0,
+      (sum, digit, index) => sum + digit * (weights[index] ?? 0),
+      0,
   );
   const remainder = total % 11;
   return remainder < 2 ? 0 : 11 - remainder;
@@ -82,12 +82,12 @@ export const isValidCnpj = (value: string) => {
 
   const digits = [...normalized].map(Number);
   const firstDigit = calculateCnpjDigit(
-    digits.slice(0, 12),
-    [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
+      digits.slice(0, 12),
+      [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
   );
   const secondDigit = calculateCnpjDigit(
-    [...digits.slice(0, 12), firstDigit],
-    [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
+      [...digits.slice(0, 12), firstDigit],
+      [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2],
   );
 
   return digits[12] === firstDigit && digits[13] === secondDigit;
@@ -119,9 +119,9 @@ const textIssues = (field: string, value: string, label: string) => {
 };
 
 const idIssue = (field: string, value: number, label: string) =>
-  Number.isInteger(value) && value > 0
-    ? []
-    : [{ field, code: 'invalid_id' as const, message: `${label} deve ser selecionado.` }];
+    Number.isInteger(value) && value > 0
+        ? []
+        : [{ field, code: 'invalid_id' as const, message: `${label} deve ser selecionado.` }];
 
 const hasAtMostDecimalPlaces = (value: number, decimalPlaces: number) => {
   const scale = 10 ** decimalPlaces;
@@ -132,10 +132,10 @@ const hasAtMostDecimalPlaces = (value: number, decimalPlaces: number) => {
 };
 
 const nonNegativeNumberIssues = (
-  field: string,
-  value: number,
-  label: string,
-  decimalPlaces: number,
+    field: string,
+    value: number,
+    label: string,
+    decimalPlaces: number,
 ) => {
   if (!Number.isFinite(value)) {
     return [{
@@ -172,19 +172,11 @@ export const validateSupplierInput = (input: CreateSupplier) => {
     ...textIssues('name', input.name, 'Nome'),
   ];
 
-  // if (!isValidCnpj(input.cnpj)) {
-  //   issues.push({
-  //     field: 'cnpj',
-  //     code: 'invalid_cnpj',
-  //     message: 'Informe um CNPJ válido com 14 dígitos.',
-  //   });
-  // }
-
   if (normalizeCnpj(input.cnpj).length !== 14) {
     issues.push({
       field: 'cnpj',
       code: 'invalid_cnpj',
-      message: 'Informe um CNPJ com 14 dígitos.',
+      message: 'Informe um CNPJ válido com 14 dígitos.',
     });
   }
 
@@ -192,12 +184,12 @@ export const validateSupplierInput = (input: CreateSupplier) => {
 };
 
 export const validateSupplierPhoneInput = (
-  input: CreateSupplierPhone,
+    input: CreateSupplierPhone,
 ) => result([
   ...idIssue('supplierId', input.supplierId, 'Fornecedor'),
   ...(isValidPhone(input.phone)
-    ? []
-    : [{
+      ? []
+      : [{
         field: 'phone',
         code: 'invalid_phone' as const,
         message: 'Informe um telefone com DDD e 10 ou 11 dígitos.',
@@ -205,7 +197,7 @@ export const validateSupplierPhoneInput = (
 ]);
 
 export const validateUnitOfMeasureInput = (
-  input: CreateUnitOfMeasure,
+    input: CreateUnitOfMeasure,
 ) => {
   const issues: SupplyValidationIssue[] = [
     ...textIssues('name', input.name, 'Nome'),
@@ -230,7 +222,7 @@ export const validateUnitOfMeasureInput = (
 };
 
 export const validateIngredientTypeInput = (
-  input: CreateIngredientType,
+    input: CreateIngredientType,
 ) => result([
   ...textIssues('name', input.name, 'Nome'),
   ...nonNegativeNumberIssues('stockQuantity', input.stockQuantity, 'Quantidade em estoque', 3),
@@ -238,11 +230,17 @@ export const validateIngredientTypeInput = (
 ]);
 
 export const validateIngredientInput = (
-  input: CreateIngredient,
+    input: CreateIngredient,
 ) => result([
   ...idIssue('supplierId', input.supplierId, 'Fornecedor'),
   ...idIssue('ingredientTypeId', input.ingredientTypeId, 'Tipo de ingrediente'),
   ...textIssues('name', input.name, 'Nome'),
+  ...nonNegativeNumberIssues(
+      'referencePrice',
+      input.referencePrice,
+      'Preço de referência',
+      2,
+  ),
 ]);
 
 export const assertValidSupplyInput = (validation: SupplyValidationResult) => {
